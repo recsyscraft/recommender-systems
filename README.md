@@ -29,7 +29,7 @@
 
 多服务目标的外部依赖：**Redis、Elasticsearch、Milvus**。独立内存 demo 无需这些服务。
 
-第一次运行可按[使用指南](docs/usage.md)完成克隆、依赖安装、样例验证和 MovieLens 1M 三路召回。
+第一次运行可按[使用指南](docs/USAGE.md)完成克隆、依赖安装、样例验证和 MovieLens 1M 三路召回。
 
 ## 当前可运行：单服务电影 demo
 

@@ -2,7 +2,7 @@
 
 本仓库和五个配套服务仓库放在同级目录，入口为 recommender-systems/recsys。支持 macOS / Linux；本机命令需要 Python 3.9+，当前不支持 Windows 原生进程管理。
 
-首次使用请参阅[使用指南](../docs/usage.md)，其中包含样例验证和 MovieLens 1M 导入的完整步骤。
+首次使用请参阅[使用指南](../docs/USAGE.md)，其中包含样例验证和 MovieLens 1M 导入的完整步骤。
 
 ## 本机轻量版
 
