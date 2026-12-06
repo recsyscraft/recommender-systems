@@ -1,0 +1,20 @@
+name: Sample data pipeline
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m compileall -q tools deploy/init.py
+      - run: python -m unittest discover -s tests -v
+      - name: Run offline pipeline on a disposable copy
+        run: |
+          cp -R sample-data "$RUNNER_TEMP/sample-data"
+          for script in generate_sample_ratings build_user_profile build_movie_stats build_movie_snippets build_embeddings; do
+            python "tools/$script.py" --data-dir "$RUNNER_TEMP/sample-data"
+          done

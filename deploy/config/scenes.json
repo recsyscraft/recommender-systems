@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "default_scene": "movies_online",
+  "scenes": [
+    {
+      "name": "movies_online",
+      "experiment_path": "exp",
+      "max_limit": 200
+    }
+  ]
+}

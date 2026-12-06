@@ -1,0 +1,5 @@
+{
+  "chain": "movies_online",
+  "es_tag_enabled": true,
+  "milvus_vector_enabled": true
+}

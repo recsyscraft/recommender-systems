@@ -1,0 +1,10 @@
+{"user_id": "u_1", "age_bucket": 25, "gender": "M", "occupation": "engineer", "persona": "scifi_action"}
+{"user_id": "u_2", "age_bucket": 25, "gender": "F", "occupation": "student", "persona": "romance_comedy"}
+{"user_id": "u_3", "age_bucket": 35, "gender": "M", "occupation": "lawyer", "persona": "drama_crime"}
+{"user_id": "u_4", "age_bucket": 45, "gender": "F", "occupation": "teacher", "persona": "classic_drama"}
+{"user_id": "u_5", "age_bucket": 18, "gender": "M", "occupation": "student", "persona": "scifi_action"}
+{"user_id": "u_6", "age_bucket": 50, "gender": "M", "occupation": "executive", "persona": "war_history"}
+{"user_id": "u_7", "age_bucket": 25, "gender": "F", "occupation": "artist", "persona": "animation_fantasy"}
+{"user_id": "u_8", "age_bucket": 35, "gender": "M", "occupation": "programmer", "persona": "scifi_thriller"}
+{"user_id": "u_9", "age_bucket": 56, "gender": "F", "occupation": "retired", "persona": "classic_musical"}
+{"user_id": "u_10", "age_bucket": 18, "gender": "F", "occupation": "student", "persona": "romance_comedy"}

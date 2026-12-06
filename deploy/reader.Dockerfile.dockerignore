@@ -1,0 +1,13 @@
+**/.git
+**/target
+**/node_modules
+**/build
+**/dist
+**/.runtime
+**/.env
+**/.env.*
+**/*.log
+recommender-systems/data
+
+**/._*
+**/.DS_Store

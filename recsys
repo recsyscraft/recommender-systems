@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""RecSysCraft deployment entry point (Python standard library only)."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parent
+WORK = ROOT / ".runtime"
+REPOS = ROOT.parent
+STATE = WORK / "processes.json"
+
+
+def port(name):
+    defaults = {
+        "redis": 6379,
+        "feature": 9090,
+        "prediction": 50051,
+        "engine": 8080,
+        "reader": 5173,
+    }
+    value = int(os.environ.get("RECSYS_" + name.upper() + "_PORT", defaults[name]))
+    if not 1 <= value <= 65535:
+        raise ValueError("Invalid port: " + name)
+    return value
+
+
+def run(args, cwd=ROOT, **kw):
+    print("+", " ".join(map(str, args)), flush=True)
+    subprocess.run(list(map(str, args)), cwd=cwd, check=True, **kw)
+
+
+def require(*names):
+    missing = [n for n in names if not shutil.which(n)]
+    if missing:
+        raise RuntimeError("Missing executables: " + ", ".join(missing))
+
+
+def prepare(build=True):
+    WORK.mkdir(exist_ok=True)
+    data = WORK / "data"
+    data.mkdir(exist_ok=True)
+    for source in (ROOT / "sample-data").iterdir():
+        if source.is_file():
+            shutil.copy2(source, data / source.name)
+    config = WORK / "config"
+    shutil.copytree(
+        REPOS / "rs-engine/src/main/resources/movie-online", config, dirs_exist_ok=True
+    )
+    # Discover filename rather than rely on the chain's display name.
+    chain = next((config / "chains").glob("*.json"))
+    value = json.loads(chain.read_text())
+    for processor in value["processors"]:
+        if processor["name"] == "recall_manager":
+            processor["config"]["sources"] = [
+                s
+                for s in processor["config"]["sources"]
+                if s["name"] == "redis_popularity"
+            ]
+    chain.write_text(json.dumps(value, indent=2) + "\n")
+    if build:
+        require("java", "cmake", "npm", "mvn")
+        for repo in ("feature-server", "rs-engine"):
+            run(["./mvnw", "-q", "-DskipTests", "package"], REPOS / repo)
+        run(["mvn", "-q", "-DskipTests", "package"], REPOS / "feeder")
+        run(
+            [
+                "cmake",
+                "-S",
+                REPOS / "prediction-server",
+                "-B",
+                WORK / "prediction",
+                "-DCMAKE_BUILD_TYPE=Release",
+            ]
+        )
+        run(["cmake", "--build", WORK / "prediction", "-j", "2"])
+        run(["npm", "ci"], REPOS / "reader")
+    print("Prepared sample data and popular-only configuration.")
+
+
+def states():
+    return json.loads(STATE.read_text()) if STATE.exists() else {}
+
+
+def identity(pid):
+    result = subprocess.run(
+        ["ps", "-p", str(pid), "-o", "lstart="], capture_output=True, text=True
+    )
+    return result.stdout.strip()
+
+
+def alive(record):
+    return bool(record.get("start")) and identity(record["pid"]) == record["start"]
+
+
+def start(name, args, cwd=ROOT, env=None):
+    entries = states()
+    if name in entries and alive(entries[name]):
+        raise RuntimeError(f"{name} is already running; use local down first")
+    with (WORK / f"{name}.log").open("ab") as log:
+        process = subprocess.Popen(
+            list(map(str, args)),
+            cwd=cwd,
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    record = {"pid": process.pid, "start": identity(process.pid)}
+    entries[name] = record
+    STATE.write_text(json.dumps(entries, indent=2))
+    return record
+
+
+def wait_ready(name, check, record=None, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if record and not alive(record):
+            raise RuntimeError(f'{name} exited; see {WORK / (name + ".log")}')
+        try:
+            if check():
+                print(name + " ready", flush=True)
+                return
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.3)
+    raise RuntimeError(f"{name} readiness timed out")
+
+
+def tcp(port):
+    with socket.create_connection(("127.0.0.1", port), timeout=1):
+        return True
+
+
+def http(url):
+    with urlopen(url, timeout=2) as response:
+        return response.status == 200
+
+
+def down():
+    entries = states()
+    for name, record in reversed(list(entries.items())):
+        if alive(record):
+            os.killpg(record["pid"], signal.SIGTERM)
+            deadline = time.monotonic() + 8
+            while alive(record) and time.monotonic() < deadline:
+                time.sleep(0.1)
+            if alive(record):
+                os.killpg(record["pid"], signal.SIGKILL)
+        print(name + " stopped")
+    STATE.unlink(missing_ok=True)
+
+
+def local_up():
+    require("redis-server", "redis-cli", "java", "npm")
+    if not (WORK / "prediction/prediction_server").exists():
+        prepare()
+    if any(alive(r) for r in states().values()):
+        raise RuntimeError("Managed processes are running; use local status/down")
+    for service_port in [
+        port(n) for n in ("redis", "feature", "prediction", "engine", "reader")
+    ]:
+        try:
+            tcp(service_port)
+        except OSError:
+            continue
+        raise RuntimeError(
+            f"Port {service_port} is already occupied; no processes started"
+        )
+    env = {
+        **os.environ,
+        "REDIS_URI": f'redis://127.0.0.1:{port("redis")}/0',
+        "MODEL_VERSION": "v1",
+        "FEATURE_TARGET": f'127.0.0.1:{port("feature")}',
+        "PREDICTION_TARGET": f'127.0.0.1:{port("prediction")}',
+        "MOVIELENS_DATA_PATH": str(WORK / "data"),
+        "GRPC_HOST": "127.0.0.1",
+        "GRPC_PORT": str(port("feature")),
+    }
+    feature = (
+        REPOS / "feature-server/feature-service/target/feature-service-1.0-SNAPSHOT.jar"
+    )
+    feeder = REPOS / "feeder/target/feeder-1.0-SNAPSHOT.jar"
+    try:
+        record = start(
+            "redis",
+            [
+                "redis-server",
+                "--bind",
+                "127.0.0.1",
+                "--port",
+                str(port("redis")),
+                "--dir",
+                WORK,
+                "--appendonly",
+                "yes",
+            ],
+        )
+        wait_ready(
+            "redis",
+            lambda: subprocess.check_output(
+                ["redis-cli", "-p", str(port("redis")), "ping"]
+            ).strip()
+            == b"PONG",
+            record,
+        )
+        run(
+            [
+                "java",
+                "-cp",
+                feature,
+                "org.recsyscraft.feature.tools.LoadSampleData",
+                WORK / "data",
+            ],
+            env=env,
+        )
+        for tool, key in [
+            ("LoadPopularity", "popularity"),
+            ("LoadSnippets", "snippets"),
+        ]:
+            run(
+                [
+                    "java",
+                    "-cp",
+                    feeder,
+                    "org.recsyscraft.feeder.redis." + tool,
+                    WORK / "data",
+                    env["REDIS_URI"],
+                    "rs:ml1m:v1:" + key,
+                ],
+                env=env,
+            )
+        record = start("feature", ["java", "-jar", feature], env=env)
+        wait_ready("feature", lambda: tcp(port("feature")), record)
+        record = start(
+            "prediction",
+            [
+                WORK / "prediction/prediction_server",
+                REPOS / "prediction-server/config/models.json",
+                f'127.0.0.1:{port("prediction")}',
+            ],
+        )
+        wait_ready("prediction", lambda: tcp(port("prediction")), record)
+        record = start(
+            "engine",
+            [
+                "java",
+                "-jar",
+                REPOS / "rs-engine/target/rs-engine-1.0-SNAPSHOT.jar",
+                "--spring.profiles.active=online",
+                "--server.port=" + str(port("engine")),
+                "--rsengine.scenes.config-path=" + str(WORK / "config"),
+                "--rsengine.chain.config-path=" + str(WORK / "config/chains"),
+                "--rsengine.debug-enabled=true",
+                "--rsengine.request-budget-ms=5000",
+                "--rsengine.online.feature-timeout-ms=1000",
+                "--rsengine.online.prediction-timeout-ms=1000",
+            ],
+            env=env,
+        )
+        wait_ready(
+            "engine", lambda: http(f'http://127.0.0.1:{port("engine")}/health'), record
+        )
+        record = start(
+            "reader",
+            [
+                "npm",
+                "run",
+                "dev",
+                "--",
+                "--host",
+                "127.0.0.1",
+                "--strictPort",
+                "--port",
+                str(port("reader")),
+            ],
+            REPOS / "reader",
+            {**env, "RS_ENGINE_TARGET": f'http://127.0.0.1:{port("engine")}'},
+        )
+        wait_ready("reader", lambda: http(f'http://127.0.0.1:{port("reader")}'), record)
+        smoke()
+        print(f'Open http://127.0.0.1:{port("reader")}')
+    except BaseException:
+        down()
+        raise
+
+
+def smoke():
+    with urlopen(
+        f'http://127.0.0.1:{port("engine")}/recommend?uid=u_1&limit=3&debug=true',
+        timeout=15,
+    ) as response:
+        body = json.load(response)
+    if body.get("code") != "OK" or not body.get("data", {}).get("items"):
+        raise RuntimeError("Recommendation smoke check failed: " + str(body))
+    if body.get("meta", {}).get("status") != "SUCCESS":
+        raise RuntimeError("Recommendation degraded: " + str(body.get("meta")))
+    print("Recommendation smoke check passed")
+
+
+def smoke_ready():
+    try:
+        smoke()
+        return True
+    except RuntimeError:
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["local", "docker", "cluster"])
+    parser.add_argument(
+        "action", choices=["prepare", "up", "down", "status", "logs", "check"]
+    )
+    args = parser.parse_args()
+    if args.mode == "cluster":
+        inventory = Path(
+            os.environ.get("RECSYS_INVENTORY", ROOT / "deploy/inventory.ini")
+        ).resolve()
+        if not inventory.is_file():
+            raise RuntimeError(
+                "Copy deploy/inventory.example.ini to inventory.ini and configure private hosts"
+            )
+        if args.action in ("up", "prepare", "check"):
+            require("ansible-playbook")
+            command = [
+                "ansible-playbook",
+                "-i",
+                inventory,
+                ROOT / "deploy/multihost.yml",
+            ]
+            if args.action != "up":
+                command.append("--syntax-check")
+            run(command)
+        else:
+            require("ansible")
+            action = {"down": "down", "status": "ps", "logs": "logs --tail 100"}[
+                args.action
+            ]
+            run(
+                [
+                    "ansible",
+                    "all",
+                    "-i",
+                    inventory,
+                    "-m",
+                    "ansible.builtin.command",
+                    "-a",
+                    "docker compose --project-directory /opt/recsyscraft/recommender-systems/deploy "
+                    + action,
+                ]
+            )
+    elif args.mode == "docker":
+        require("docker")
+        compose = [
+            "docker",
+            "compose",
+            "-p",
+            os.environ.get("RECSYS_PROJECT", "recsyscraft"),
+            "-f",
+            ROOT / "deploy/compose.yaml",
+        ]
+        action = {
+            "prepare": ["build"],
+            "up": ["up", "-d"],
+            "down": ["down"],
+            "status": ["ps"],
+            "logs": ["logs", "--tail", "100"],
+            "check": ["config", "--quiet"],
+        }[args.action]
+        run(compose + action)
+        if args.action == "up":
+            wait_ready("recommendation", lambda: smoke_ready(), timeout=180)
+            wait_ready("reader", lambda: http(f'http://127.0.0.1:{port("reader")}'))
+            print(f'Open http://127.0.0.1:{port("reader")}')
+    elif args.action == "prepare":
+        prepare()
+    elif args.action == "up":
+        local_up()
+    elif args.action == "down":
+        down()
+    elif args.action == "check":
+        smoke()
+    elif args.action == "status":
+        if not states():
+            print("No managed local services")
+        for name, record in states().items():
+            print(name, "running" if alive(record) else "stopped")
+    else:
+        for path in sorted(WORK.glob("*.log")):
+            print("\n== " + path.name + " ==")
+            print("\n".join(path.read_text(errors="replace").splitlines()[-40:]))
+
+
+if __name__ == "__main__":
+    try:
+        WORK.mkdir(exist_ok=True)
+        with (WORK / "launcher.lock").open("w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise RuntimeError("Another launcher command is running")
+            main()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        print("Error:", error, file=sys.stderr)
+        sys.exit(1)

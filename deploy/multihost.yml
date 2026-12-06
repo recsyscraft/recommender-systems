@@ -1,0 +1,113 @@
+# Run from deploy/: ansible-playbook -i inventory.ini multihost.yml
+# Exactly one host per role in this initial deployment; roles may share a host.
+- name: Distribute sources and common endpoint configuration
+  hosts: all
+  vars:
+    deploy_root: /opt/recsyscraft
+  tasks:
+    - name: Validate topology
+      ansible.builtin.assert:
+        that:
+          - groups['storage'] | length == 1
+          - groups['compute'] | length == 1
+          - groups['app'] | length == 1
+    - name: Check installed Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+    - name: Create source bundle
+      ansible.builtin.command:
+        argv:
+          - tar
+          - --exclude=.git
+          - --exclude=._*
+          - --exclude=.DS_Store
+          - --exclude=target
+          - --exclude=node_modules
+          - --exclude=build
+          - --exclude=.runtime
+          - --exclude=recommender-systems/data
+          - --exclude=.env
+          - --exclude=.env.*
+          - --exclude=*.log
+          - -czf
+          - /tmp/recsyscraft-deploy.tar.gz
+          - -C
+          - '{{ playbook_dir }}/../..'
+          - feature-server
+          - feeder
+          - prediction-server
+          - reader
+          - rs-engine
+          - recommender-systems
+      environment:
+        COPYFILE_DISABLE: "1"
+      delegate_to: localhost
+      run_once: true
+    - name: Create deployment directory (must be writable by deployment user)
+      ansible.builtin.file:
+        path: '{{ deploy_root }}'
+        state: directory
+        mode: '0755'
+    - name: Upload sources
+      ansible.builtin.unarchive:
+        src: /tmp/recsyscraft-deploy.tar.gz
+        dest: '{{ deploy_root }}'
+    - name: Configure private service endpoints
+      ansible.builtin.copy:
+        dest: '{{ deploy_root }}/recommender-systems/deploy/.env'
+        mode: '0600'
+        content: |
+          SERVICE_BIND={{ ansible_host | default(inventory_hostname) }}
+          READER_BIND={{ ansible_host | default(inventory_hostname) }}
+          REDIS_URI=redis://{{ hostvars[groups['storage'][0]].ansible_host | default(groups['storage'][0]) }}:6379/0
+          ES_URL=http://{{ hostvars[groups['storage'][0]].ansible_host | default(groups['storage'][0]) }}:9200
+          MILVUS_URL=http://{{ hostvars[groups['storage'][0]].ansible_host | default(groups['storage'][0]) }}:19530
+          FEATURE_TARGET={{ hostvars[groups['compute'][0]].ansible_host | default(groups['compute'][0]) }}:9090
+          PREDICTION_TARGET={{ hostvars[groups['compute'][0]].ansible_host | default(groups['compute'][0]) }}:50051
+          ENGINE_HTTP=http://{{ hostvars[groups['app'][0]].ansible_host | default(groups['app'][0]) }}:8080
+- name: Start storage and import sample data
+  hosts: storage
+  tasks:
+    - name: Start storage containers
+      ansible.builtin.command: docker compose up -d --no-deps redis es etcd minio milvus
+      args:
+        chdir: /opt/recsyscraft/recommender-systems/deploy
+    - name: Import data after readiness checks
+      ansible.builtin.command: docker compose run --build --rm --no-deps init
+      args:
+        chdir: /opt/recsyscraft/recommender-systems/deploy
+- name: Start feature and prediction services
+  hosts: compute
+  tasks:
+    - name: Build and start compute services
+      ansible.builtin.command: docker compose up -d --build --no-deps feature prediction
+      args:
+        chdir: /opt/recsyscraft/recommender-systems/deploy
+    - name: Wait for service ports
+      ansible.builtin.wait_for:
+        host: '{{ ansible_host | default(inventory_hostname) }}'
+        port: '{{ item }}'
+        timeout: 180
+      loop: [9090, 50051]
+- name: Start application and verify recommendation
+  hosts: app
+  tasks:
+    - name: Build and start application services
+      ansible.builtin.command: docker compose up -d --build --no-deps engine reader
+      args:
+        chdir: /opt/recsyscraft/recommender-systems/deploy
+    - name: Wait for recommendation response
+      ansible.builtin.uri:
+        url: 'http://{{ ansible_host | default(inventory_hostname) }}:8080/recommend?uid=u_1&limit=3&debug=true'
+        return_content: true
+      register: recommendation
+      until: recommendation.status == 200 and recommendation.json.code == 'OK' and recommendation.json.meta.status == 'SUCCESS'
+      retries: 60
+      delay: 3
+    - name: Verify reader
+      ansible.builtin.uri:
+        url: 'http://{{ ansible_host | default(inventory_hostname) }}:5173/'
+      register: reader
+      until: reader.status == 200
+      retries: 30
+      delay: 2

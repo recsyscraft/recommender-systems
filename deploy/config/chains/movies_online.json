@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "name": "movies_online",
+  "renderer": "json_renderer",
+  "processors": [
+    {
+      "name": "snippet_assembly",
+      "config": {}
+    },
+    {
+      "name": "user_profile_fetching",
+      "config": {}
+    },
+    {
+      "name": "reranking",
+      "config": {}
+    },
+    {
+      "name": "ranking",
+      "config": {}
+    },
+    {
+      "name": "feature_fetching",
+      "config": {}
+    },
+    {
+      "name": "recall_manager",
+      "config": {
+        "max_candidates": 1000,
+        "sources": [
+          {
+            "name": "es_tag",
+            "size": 200,
+            "timeout_ms": 150,
+            "enabled_parameter": "es_tag_enabled"
+          },
+          {
+            "name": "milvus_vector",
+            "size": 200,
+            "timeout_ms": 150,
+            "enabled_parameter": "milvus_vector_enabled"
+          },
+          {
+            "name": "redis_popularity",
+            "size": 1000,
+            "timeout_ms": 150
+          }
+        ]
+      }
+    }
+  ]
+}

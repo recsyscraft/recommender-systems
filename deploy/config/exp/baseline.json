@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "name": "baseline",
+  "hash_base": 100,
+  "hash_seed": "ml1m-baseline",
+  "conditions": {},
+  "experiments": [
+    {
+      "name": "ml1m_baseline",
+      "bucket_start": 0,
+      "bucket_end": 100,
+      "params": {
+        "ranking_top_k": 200,
+        "rerank_genre_penalty": 0.02,
+        "serving_fallback_enabled": true
+      }
+    }
+  ]
+}

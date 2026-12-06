@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "strategy",
+  "hash_base": 100,
+  "hash_seed": "ml1m-strategy",
+  "conditions": {},
+  "experiments": [
+    {
+      "name": "ml1m_control",
+      "bucket_start": 0,
+      "bucket_end": 100,
+      "params": {}
+    }
+  ]
+}

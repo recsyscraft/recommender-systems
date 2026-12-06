@@ -1,0 +1,50 @@
+{"movie_id": "m_001", "title": "Star Wars: Episode IV - A New Hope", "year": 1977, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_002", "title": "The Empire Strikes Back", "year": 1980, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_003", "title": "Return of the Jedi", "year": 1983, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_004", "title": "The Matrix", "year": 1999, "genres": ["Action", "Sci-Fi"]}
+{"movie_id": "m_005", "title": "Blade Runner", "year": 1982, "genres": ["Action", "Sci-Fi", "Thriller"]}
+{"movie_id": "m_006", "title": "Aliens", "year": 1986, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_007", "title": "Alien", "year": 1979, "genres": ["Horror", "Sci-Fi"]}
+{"movie_id": "m_008", "title": "Terminator 2: Judgment Day", "year": 1991, "genres": ["Action", "Sci-Fi"]}
+{"movie_id": "m_009", "title": "Inception", "year": 2010, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_010", "title": "Interstellar", "year": 2014, "genres": ["Sci-Fi"]}
+{"movie_id": "m_011", "title": "Avatar", "year": 2009, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_012", "title": "Jurassic Park", "year": 1993, "genres": ["Action", "Adventure", "Sci-Fi"]}
+{"movie_id": "m_013", "title": "The Godfather", "year": 1972, "genres": ["Crime", "Drama"]}
+{"movie_id": "m_014", "title": "The Godfather: Part II", "year": 1974, "genres": ["Crime", "Drama"]}
+{"movie_id": "m_015", "title": "The Shawshank Redemption", "year": 1994, "genres": ["Drama"]}
+{"movie_id": "m_016", "title": "Pulp Fiction", "year": 1994, "genres": ["Crime", "Drama"]}
+{"movie_id": "m_017", "title": "The Dark Knight", "year": 2008, "genres": ["Action", "Crime", "Drama"]}
+{"movie_id": "m_018", "title": "Fight Club", "year": 1999, "genres": ["Drama"]}
+{"movie_id": "m_019", "title": "Goodfellas", "year": 1990, "genres": ["Crime", "Drama"]}
+{"movie_id": "m_020", "title": "Se7en", "year": 1995, "genres": ["Crime", "Mystery", "Thriller"]}
+{"movie_id": "m_021", "title": "The Usual Suspects", "year": 1995, "genres": ["Crime", "Mystery", "Thriller"]}
+{"movie_id": "m_022", "title": "Memento", "year": 2000, "genres": ["Mystery", "Thriller"]}
+{"movie_id": "m_023", "title": "No Country for Old Men", "year": 2007, "genres": ["Crime", "Drama", "Thriller"]}
+{"movie_id": "m_024", "title": "The Silence of the Lambs", "year": 1991, "genres": ["Crime", "Horror", "Thriller"]}
+{"movie_id": "m_025", "title": "Psycho", "year": 1960, "genres": ["Horror"]}
+{"movie_id": "m_026", "title": "The Shining", "year": 1980, "genres": ["Horror"]}
+{"movie_id": "m_027", "title": "Forrest Gump", "year": 1994, "genres": ["Comedy", "Drama", "Romance"]}
+{"movie_id": "m_028", "title": "Pretty Woman", "year": 1990, "genres": ["Comedy", "Romance"]}
+{"movie_id": "m_029", "title": "When Harry Met Sally...", "year": 1989, "genres": ["Comedy", "Romance"]}
+{"movie_id": "m_030", "title": "La La Land", "year": 2016, "genres": ["Drama", "Romance"]}
+{"movie_id": "m_031", "title": "The Notebook", "year": 2004, "genres": ["Drama", "Romance"]}
+{"movie_id": "m_032", "title": "(500) Days of Summer", "year": 2009, "genres": ["Comedy", "Drama", "Romance"]}
+{"movie_id": "m_033", "title": "Notting Hill", "year": 1999, "genres": ["Comedy", "Romance"]}
+{"movie_id": "m_034", "title": "Toy Story", "year": 1995, "genres": ["Animation", "Children", "Comedy", "Fantasy"]}
+{"movie_id": "m_035", "title": "Spirited Away", "year": 2001, "genres": ["Animation", "Adventure", "Fantasy"]}
+{"movie_id": "m_036", "title": "The Lion King", "year": 1994, "genres": ["Animation", "Adventure", "Drama", "Musical"]}
+{"movie_id": "m_037", "title": "Up", "year": 2009, "genres": ["Animation", "Adventure", "Children"]}
+{"movie_id": "m_038", "title": "Frozen", "year": 2013, "genres": ["Animation", "Comedy", "Musical"]}
+{"movie_id": "m_039", "title": "Pan's Labyrinth", "year": 2006, "genres": ["Drama", "Fantasy", "Horror"]}
+{"movie_id": "m_040", "title": "The Lord of the Rings: The Fellowship of the Ring", "year": 2001, "genres": ["Adventure", "Fantasy"]}
+{"movie_id": "m_041", "title": "Harry Potter and the Sorcerer's Stone", "year": 2001, "genres": ["Adventure", "Fantasy"]}
+{"movie_id": "m_042", "title": "Casablanca", "year": 1942, "genres": ["Drama", "Romance", "War"]}
+{"movie_id": "m_043", "title": "Citizen Kane", "year": 1941, "genres": ["Drama", "Mystery"]}
+{"movie_id": "m_044", "title": "Gone with the Wind", "year": 1939, "genres": ["Drama", "Romance", "War"]}
+{"movie_id": "m_045", "title": "The Sound of Music", "year": 1965, "genres": ["Musical"]}
+{"movie_id": "m_046", "title": "12 Angry Men", "year": 1957, "genres": ["Drama"]}
+{"movie_id": "m_047", "title": "Apocalypse Now", "year": 1979, "genres": ["Drama", "War"]}
+{"movie_id": "m_048", "title": "Saving Private Ryan", "year": 1998, "genres": ["Action", "Drama", "War"]}
+{"movie_id": "m_049", "title": "Schindler's List", "year": 1993, "genres": ["Drama", "War"]}
+{"movie_id": "m_050", "title": "The Truman Show", "year": 1998, "genres": ["Comedy", "Drama"]}
