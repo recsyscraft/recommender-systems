@@ -22,9 +22,14 @@ class LauncherTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copytree(ROOT / "sample-data", root / "sample-data")
+            repos = root / "repos"
+            shutil.copytree(
+                ROOT / "deploy/config",
+                repos / "rs-engine/src/main/resources/movie-online",
+            )
             with patch.object(launcher, "ROOT", root), patch.object(
                 launcher, "WORK", root / ".runtime"
-            ):
+            ), patch.object(launcher, "REPOS", repos):
                 launcher.prepare(build=False)
                 config = json.loads(
                     next((root / ".runtime/config/chains").glob("*.json")).read_text()
