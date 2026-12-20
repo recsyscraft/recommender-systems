@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -18,6 +19,14 @@ loader.exec_module(launcher)
 
 
 class LauncherTest(unittest.TestCase):
+    def test_readiness_retries_failed_command(self):
+        failure = subprocess.CalledProcessError(1, ["redis-cli", "ping"])
+        with patch.object(launcher.time, "sleep") as sleep, patch.object(
+            launcher.subprocess, "check_output", side_effect=[failure, b"PONG"]
+        ) as check:
+            launcher.wait_ready("redis", lambda: check(["redis-cli", "ping"]) == b"PONG")
+            sleep.assert_called_once_with(0.3)
+
     def test_config_preparation_removes_optional_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

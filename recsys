@@ -130,7 +130,7 @@ def wait_ready(name, check, record=None, timeout=90):
             if check():
                 print(name + " ready", flush=True)
                 return
-        except (OSError, ValueError):
+        except (OSError, ValueError, subprocess.CalledProcessError):
             pass
         time.sleep(0.3)
     raise RuntimeError(f"{name} readiness timed out")
@@ -208,7 +208,8 @@ def local_up():
         wait_ready(
             "redis",
             lambda: subprocess.check_output(
-                ["redis-cli", "-p", str(port("redis")), "ping"]
+                ["redis-cli", "-p", str(port("redis")), "ping"],
+                stderr=subprocess.PIPE,
             ).strip()
             == b"PONG",
             record,
